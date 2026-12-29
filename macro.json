@@ -1,0 +1,10 @@
+{
+  "source": "Konjunkturinstitutet (PxWeb) – Baslinje",
+  "period": "2026-12",
+  "value": 111.0,
+  "ma_window": 6,
+  "ma": 105.5,
+  "above_110": true,
+  "below_ma": false,
+  "updated_at": "2026-12-29T22:00:00Z"
+}
