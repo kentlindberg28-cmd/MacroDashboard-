@@ -72,7 +72,7 @@
       background: var(--panel); border: 1px solid var(--border);
       border-radius: 12px; padding: 10px 14px; margin-bottom: 14px;
     }
-    button, select, input[type="number"], input[type="text"] {
+    button, select, input[type="number"], input[type="text"], input[type="url"] {
       background: var(--panel-2); color: var(--text);
       border: 1px solid var(--border); border-radius: 8px;
       padding: 7px 11px; font-size: 0.86rem;
@@ -109,6 +109,40 @@
     .contrib { font-weight: 700; color: var(--text); }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
     .muted { color: var(--muted); font-size: 0.78rem; }
+
+    /* Kvadrant */
+    .quad-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 6px;
+      height: 220px;
+      margin-top: 8px;
+    }
+    .quad-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: var(--panel-2);
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .quad-box strong { font-size: 0.84rem; }
+    .quad-box.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+    .quad-dot {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--orange);
+      border: 2px solid #fff;
+      box-shadow: 0 0 10px var(--orange);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
@@ -122,7 +156,7 @@
           <span class="muted">Baslinje v1.0 · Profil_v1</span>
         </div>
         <h1>Risk On / Risk Off – Makro &amp; Värderingsdashboard</h1>
-        <div class="meta" id="meta-line">Senast uppdaterad: 2026-12-29 · Källa: Google Sheet + Externa snapshots</div>
+        <div class="meta" id="meta-line">Senast uppdaterad: 2026-12-30 · Källa: Google Sheet + Externa snapshots</div>
       </div>
       <div class="gauge-box">
         <div class="score" id="total-score">-47,5</div>
@@ -145,6 +179,8 @@
     </div>
 
     <div class="subbar">
+      <input type="url" id="sheet-csv-url" placeholder="Valfri publicerad CSV-URL från Google Sheet…" style="flex:1; min-width:240px;" />
+      <button type="button" id="save-csv-btn">Spara CSV-länk</button>
       <button type="button" id="export-json-btn">Exportera JSON</button>
       <button type="button" id="import-json-btn">Importera JSON</button>
       <button type="button" id="reset-btn">Återställ standard</button>
@@ -192,17 +228,31 @@
 
     <div class="grid-2">
       <div class="section">
+        <h2>Tillväxt vs. Inflation (Kompass)</h2>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;" class="muted">
+          <label>MA(6) Barometer: <input type="number" step="0.1" id="quad-ma6" value="105.5" style="width:76px" /></label>
+          <label>Inflation T10YIE (%): <input type="number" step="0.01" id="quad-t10yie" value="2.17" style="width:76px" /></label>
+          <span id="quad-label" style="color:var(--accent); font-weight:700;">Q2: Reflation / Expansion</span>
+        </div>
+        <div class="quad-grid" id="quad-grid">
+          <div class="quad-box" id="q1"><strong>Q1 · Goldilocks</strong><span class="muted">Hög tillväxt / Låg inflation</span></div>
+          <div class="quad-box" id="q2"><strong>Q2 · Reflation</strong><span class="muted">Hög tillväxt / Hög inflation</span></div>
+          <div class="quad-box" id="q4"><strong>Q4 · Deflation</strong><span class="muted">Låg tillväxt / Låg inflation</span></div>
+          <div class="quad-box" id="q3"><strong>Q3 · Stagflation</strong><span class="muted">Låg tillväxt / Hög inflation</span></div>
+          <div class="quad-dot" id="quad-dot" style="left: 65%; top: 28%;"></div>
+        </div>
+      </div>
+
+      <div class="section">
         <h2>Wilder RSI(14)-kalkylator (Margin Debt)</h2>
         <div class="muted" style="margin-bottom:8px;">Klistra in kommaseparerade månadsvärden (minst 15 värden).</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
           <input type="text" id="rsi-series" style="flex:1; min-width:220px;" value="103337,103886,104835,102842,111097,118843,121000,124500,127100,129400,132000,135200,138900,141200,139800" />
           <button type="button" id="calc-rsi-btn">Beräkna RSI(14)</button>
         </div>
-        <div class="muted" id="rsi-output">RSI(14): –</div>
-      </div>
+        <div class="muted" id="rsi-output" style="margin-bottom:14px;">RSI(14): –</div>
 
-      <div class="section">
-        <h2>Regimskala &amp; baslinjenotering</h2>
+        <h2 style="margin-top:8px;">Regimskala &amp; baslinjenotering</h2>
         <div class="muted">
           • <strong>+40 till +100:</strong> STARK RISK ON<br />
           • <strong>-20 till +39,9:</strong> NEUTRAL / RISK ON<br />
@@ -229,7 +279,10 @@
 
     let state = {
       version: '1.0',
-      updatedAt: '2026-12-29',
+      updatedAt: '2026-12-30',
+      sheetCsvUrl: '',
+      kiMa6: 105.5,
+      t10yie: 2.17,
       indicators: structuredClone(BASELINE_INDICATORS)
     };
 
@@ -239,10 +292,13 @@
         if (!raw) return;
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.indicators) && parsed.indicators.length === 8) {
-          state = parsed;
+          state = { ...state, ...parsed };
           document.getElementById('storage-status').textContent = 'localStorage: Laddad profil';
         }
       } catch (_) {}
+      document.getElementById('sheet-csv-url').value = state.sheetCsvUrl || '';
+      document.getElementById('quad-ma6').value = state.kiMa6 ?? 105.5;
+      document.getElementById('quad-t10yie').value = state.t10yie ?? 2.17;
     }
 
     function saveState(label = 'localStorage: Sparad') {
@@ -250,6 +306,58 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         document.getElementById('storage-status').textContent = label;
       } catch (_) {}
+    }
+
+    function updateKiSignalFromValue(val, ma) {
+      const ki = state.indicators.find(i => i.id === 'kiBarometer');
+      if (!ki) return;
+      ki.value = val;
+      if (Number.isFinite(ma)) {
+        state.kiMa6 = ma;
+        document.getElementById('quad-ma6').value = ma;
+      }
+      if (val >= 110 && val < state.kiMa6) {
+        ki.signal = 'STARK RISK OFF (under MA6 från ≥110)';
+        ki.badge = 'b-off';
+      } else if (val >= 110) {
+        ki.signal = 'Över 110 (Armerad)';
+        ki.badge = 'b-warn';
+      } else if (val < state.kiMa6) {
+        ki.signal = 'Neutral / Varsamhet (<MA6)';
+        ki.badge = 'b-neu';
+      } else {
+        ki.signal = 'Neutral / Risk On (>MA6)';
+        ki.badge = 'b-on';
+      }
+    }
+
+    function updateQuadrant() {
+      const ki = state.indicators.find(i => i.id === 'kiBarometer');
+      const growthVal = ki ? Number(ki.value) : 111.0;
+      const ma6 = Number(document.getElementById('quad-ma6').value) || 105.5;
+      const infl = Number(document.getElementById('quad-t10yie').value) || 2.17;
+      state.kiMa6 = ma6;
+      state.t10yie = infl;
+
+      const highGrowth = growthVal >= ma6;
+      const highInfl = infl >= 2.0;
+
+      ['q1', 'q2', 'q3', 'q4'].forEach(id => document.getElementById(id).classList.remove('active'));
+      let label = 'Q2: Reflation / Expansion';
+      let activeId = 'q2';
+      if (highGrowth && !highInfl) { label = 'Q1: Goldilocks / Lowflation'; activeId = 'q1'; }
+      else if (highGrowth && highInfl) { label = 'Q2: Reflation / Expansion'; activeId = 'q2'; }
+      else if (!highGrowth && highInfl) { label = 'Q3: Stagflation'; activeId = 'q3'; }
+      else { label = 'Q4: Deflation / Recession'; activeId = 'q4'; }
+
+      document.getElementById(activeId).classList.add('active');
+      document.getElementById('quad-label').textContent = label;
+
+      const x = Math.max(8, Math.min(92, 50 + (infl - 2.0) * 35));
+      const y = Math.max(10, Math.min(90, 50 - (growthVal - ma6) * 4));
+      const dot = document.getElementById('quad-dot');
+      dot.style.left = `${x}%`;
+      dot.style.top = `${y}%`;
     }
 
     function renderRows() {
@@ -286,6 +394,7 @@
       });
 
       recalcSummary();
+      updateQuadrant();
     }
 
     function recalcSummary() {
@@ -319,14 +428,27 @@
     document.addEventListener('input', (e) => {
       const el = e.target;
       if (!(el instanceof HTMLInputElement)) return;
+      if (el.id === 'quad-ma6' || el.id === 'quad-t10yie') {
+        updateQuadrant();
+        saveState('localStorage: Autosparat');
+        return;
+      }
       const idx = Number(el.dataset.idx);
       const field = el.dataset.field;
       if (Number.isNaN(idx) || !field) return;
       const val = Number(el.value);
       if (!Number.isFinite(val)) return;
       state.indicators[idx][field] = val;
+      if (state.indicators[idx].id === 'kiBarometer' && field === 'value') {
+        updateKiSignalFromValue(val, state.kiMa6);
+      }
       saveState('localStorage: Autosparat');
       renderRows();
+    });
+
+    document.getElementById('save-csv-btn').addEventListener('click', () => {
+      state.sheetCsvUrl = document.getElementById('sheet-csv-url').value.trim();
+      saveState('localStorage: CSV-länk sparad');
     });
 
     document.getElementById('normalize-btn').addEventListener('click', () => {
@@ -348,9 +470,7 @@
       const mode = e.target.value;
       state.indicators = structuredClone(BASELINE_INDICATORS);
       if (mode === 'ki111') {
-        state.indicators[1].value = 111.0;
-        state.indicators[1].signal = 'Över 110 (Armerad)';
-        state.indicators[1].badge = 'b-warn';
+        updateKiSignalFromValue(111.0, 105.5);
       } else if (mode === 'riskOff') {
         state.indicators.forEach(i => { i.score = -0.75; i.badge = 'b-off'; i.signal = 'RISK OFF'; });
       } else if (mode === 'riskOn') {
@@ -362,19 +482,53 @@
 
     document.getElementById('refresh-btn').addEventListener('click', async () => {
       const status = document.getElementById('fetch-status');
+      const csvUrl = (state.sheetCsvUrl || document.getElementById('sheet-csv-url').value).trim();
+
+      if (csvUrl) {
+        status.textContent = 'Hämtar Google Sheet CSV…';
+        try {
+          const sep = csvUrl.includes('?') ? '&' : '?';
+          const res = await fetch(`${csvUrl}${sep}t=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const text = await res.text();
+          const lines = text.trim().split(/\r?\n/).filter(Boolean);
+          if (lines.length < 2) throw new Error('För få rader i CSV');
+          const lastCols = lines[lines.length - 1].split(/[,;]/).map(s => s.replace(/^"|"$/g, '').trim());
+          const num = parseFloat(String(lastCols[1] || '').replace(',', '.'));
+          if (Number.isFinite(num)) {
+            updateKiSignalFromValue(num, parseFloat(String(lastCols[2] || '').replace(',', '.')));
+            const ki = state.indicators.find(i => i.id === 'kiBarometer');
+            if (ki && lastCols[0]) ki.period = lastCols[0];
+          }
+          state.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
+          document.getElementById('meta-line').textContent = `Senast uppdaterad: ${state.updatedAt} · Källa: Google Sheet CSV`;
+          status.textContent = 'Uppdaterad från Google Sheet CSV';
+          saveState('localStorage: Synkad (CSV)');
+          renderRows();
+          return;
+        } catch (err) {
+          status.textContent = `CSV-fel (${err.message}), testar macro.json…`;
+        }
+      }
+
       status.textContent = 'Hämtar ./macro.json…';
       try {
         const res = await fetch(`./macro.json?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (typeof data.value === 'number') {
-          state.indicators[1].value = data.value;
-          if (data.period) state.indicators[1].period = data.period;
+          updateKiSignalFromValue(data.value, data.ma);
+          const ki = state.indicators.find(i => i.id === 'kiBarometer');
+          if (ki && data.period) ki.period = data.period;
+        }
+        if (typeof data.t10yie === 'number') {
+          state.t10yie = data.t10yie;
+          document.getElementById('quad-t10yie').value = data.t10yie;
         }
         state.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
         document.getElementById('meta-line').textContent = `Senast uppdaterad: ${state.updatedAt} · Källa: macro.json`;
-        status.textContent = 'Uppdaterad från macro.json';
-        saveState('localStorage: Synkad');
+        status.textContent = `Uppdaterad från macro.json (${data.value ?? '–'})`;
+        saveState('localStorage: Synkad (JSON)');
         renderRows();
       } catch (err) {
         status.textContent = `Manuell fallback (${err.message})`;
@@ -399,7 +553,7 @@
       try {
         const parsed = JSON.parse(await file.text());
         if (Array.isArray(parsed.indicators) && parsed.indicators.length === 8) {
-          state = parsed;
+          state = { ...state, ...parsed };
           saveState('localStorage: Importerad');
           renderRows();
         }
@@ -409,7 +563,10 @@
 
     document.getElementById('reset-btn').addEventListener('click', () => {
       localStorage.removeItem(STORAGE_KEY);
-      state = { version: '1.0', updatedAt: '2026-12-29', indicators: structuredClone(BASELINE_INDICATORS) };
+      state = { version: '1.0', updatedAt: '2026-12-30', sheetCsvUrl: '', kiMa6: 105.5, t10yie: 2.17, indicators: structuredClone(BASELINE_INDICATORS) };
+      document.getElementById('sheet-csv-url').value = '';
+      document.getElementById('quad-ma6').value = 105.5;
+      document.getElementById('quad-t10yie').value = 2.17;
       renderRows();
       document.getElementById('storage-status').textContent = 'localStorage: Återställd';
     });
