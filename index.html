@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Risk On / Risk Off Dashboard – Baslinje v1.6</title>
+  <style>
+    :root {
+      --bg: #0b0f17; --panel: #121826; --panel-2: #182033; --border: #26314a;
+      --text: #e6edf7; --muted: #93a3bd; --accent: #38bdf8;
+      --green: #22c55e; --amber: #f59e0b; --orange: #f97316; --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.45;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 18px; width: 100%; }
+    .banner {
+      display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); border-left: 6px solid var(--orange);
+      border-radius: 14px; padding: 18px 20px; margin-bottom: 14px;
+    }
+    .lights { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .dot { width: 14px; height: 14px; border-radius: 50%; opacity: 0.22; border: 1px solid rgba(255,255,255,0.25); }
+    .dot.active { opacity: 1; box-shadow: 0 0 12px currentColor; }
+    .dot.red { background: var(--red); color: var(--red); }
+    .dot.amber { background: var(--amber); color: var(--amber); }
+    .dot.green { background: var(--green); color: var(--green); }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .meta { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+    .gauge-box { min-width: 260px; text-align: right; }
+    .score { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.02em; }
+    .regime { font-weight: 700; font-size: 0.95rem; color: var(--orange); }
+    .bar {
+      position: relative; height: 10px; border-radius: 999px;
+      background: linear-gradient(90deg, #991b1b 0%, #f97316 30%, #eab308 60%, #22c55e 100%);
+      margin-top: 8px;
+    }
+    .marker {
+      position: absolute; top: -4px; width: 4px; height: 18px;
+      background: #fff; border-radius: 2px; transform: translateX(-50%);
+    }
+    .toolbar, .subbar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 14px; margin-bottom: 14px;
+    }
+    button, select, input[type="number"], input[type="text"] {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 9px; font-size: 0.84rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.primary { background: rgba(56,189,248,0.16); border-color: var(--accent); color: #e0f2fe; }
+    .pill {
+      margin-left: auto; font-size: 0.82rem; color: var(--muted);
+      padding: 4px 10px; border-radius: 999px; background: var(--panel-2);
+    }
+    .section {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; margin-bottom: 14px; min-width: 0;
+    }
+    .section h2 { margin: 0 0 10px; font-size: 1.05rem; }
+    .quick-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .q-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 170px; flex: 1; }
+    .q-field input { width: 100%; font-size: 0.95rem; padding: 8px 10px; font-weight: 600; }
+    .table-wrap { overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; min-width: 920px; }
+    th, td {
+      padding: 10px 9px; border-bottom: 1px solid var(--border);
+      text-align: left; vertical-align: top; font-size: 0.83rem;
+    }
+    th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
+    .b-off { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+    .b-warn { background: rgba(249,115,22,0.18); color: #fdba74; border: 1px solid rgba(249,115,22,0.4); }
+    .b-neu { background: rgba(245,158,11,0.16); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
+    .b-on { background: rgba(34,197,94,0.18); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .mode-tag {
+      display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px;
+      font-size: 0.67rem; font-weight: 700; text-transform: uppercase;
+    }
+    .mode-manual { background: rgba(245,158,11,0.16); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
+    .mode-auto { background: rgba(56,189,248,0.14); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.3); }
+    .weight-ctrl { display: flex; align-items: center; gap: 6px; }
+    .weight-ctrl input[type="range"] { width: 68px; accent-color: var(--accent); }
+    .score-ctrl { display: flex; flex-direction: column; gap: 4px; min-width: 112px; }
+    .contrib { font-weight: 700; color: var(--text); }
+    .muted { color: var(--muted); font-size: 0.77rem; }
+    .quad-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    #quad-regime {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: var(--accent); font-weight: 700; font-size: 0.78rem;
+    }
+    .quad-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px; min-height: 260px; width: 100%;
+    }
+    .quad-box {
+      position: relative; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; background: var(--panel-2); font-size: 0.8rem;
+      display: flex; flex-direction: column; gap: 6px; min-height: 125px;
+    }
+    .quad-box.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+    .quad-markers { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+    .q-pin {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+    }
+    .q-pin::before {
+      content: ""; width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto;
+    }
+    .q-pin.a {
+      background: rgba(249, 115, 22, 0.24);
+      border: 1px solid var(--orange);
+      color: #ffedd5;
+    }
+    .q-pin.a::before {
+      background: var(--orange);
+      box-shadow: 0 0 8px rgba(249, 115, 22, 0.9);
+    }
+    .q-pin.b {
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px dashed rgba(56, 189, 248, 0.55);
+      color: rgba(186, 230, 253, 0.72);
+      opacity: 0.72;
+    }
+    .q-pin.b::before {
+      background: rgba(56, 189, 248, 0.55);
+    }
+    .regime-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+    }
+    .regime-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.82rem;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .regime-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .regime-card-head strong { font-size: 0.9rem; }
+    .regime-badges { display: flex; gap: 5px; flex-wrap: wrap; }
+    .regime-card.active-a {
+      border: 2px solid var(--orange);
+      background: rgba(249, 115, 22, 0.12);
+    }
+    .regime-card.active-b:not(.active-a) {
+      border: 2px dashed var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .r-line { margin: 0; color: var(--text); line-height: 1.4; }
+    .r-pos { color: var(--green); font-weight: 700; }
+    .r-neg { color: var(--red); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="banner" id="banner">
+      <div>
+        <div class="lights">
+          <span class="dot red" id="dot-red"></span>
+          <span class="dot amber" id="dot-amber"></span>
+          <span class="dot green" id="dot-green"></span>
+          <span class="muted">Baslinje v1.6 · Auto-synk aktiv</span>
+        </div>
+        <h1>Risk On / Risk Off – Makro &amp; Värderingsdashboard</h1>
+        <div class="meta" id="meta-line">Initierar...</div>
+      </div>
+      <div class="gauge-box">
+        <div class="score" id="total-score">-45,0</div>
+        <div class="regime" id="regime-label">VARSAMHET / REDUCERA RISK</div>
+        <div class="bar"><div class="marker" id="score-marker" style="left: 27.5%;"></div></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Snabb månadsinmatning (Manuella fält)</h2>
+      <div class="quick-row">
+        <label class="q-field">Konjunkturbarometern (KI)
+          <input type="number" step="0.1" id="q-ki" />
+        </label>
+        <label class="q-field">RSI Margin Debt (14)
+          <input type="number" step="0.1" id="q-rsi" />
+        </label>
+        <button type="button" class="primary" id="save-quick-btn" style="padding: 9px 16px;">Spara manuella värden</button>
+      </div>
+      <div class="muted" id="quick-status" style="margin-top:8px;">
+        Endast KI och RSI Margin Debt är manuella; övriga indikatorer hämtas från macro.json eller beräknas automatiskt.
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" class="primary" id="refresh-btn">↻ Hämta automatisk data (macro.json)</button>
+      <span class="muted" id="fetch-status">Redo</span>
+      <select id="scenario-select">
+        <option value="baseline">Scenario: Baslinje v1.6</option>
+        <option value="ki111">Scenario: Barometer 111</option>
+        <option value="riskOff">Scenario: Stark Risk Off</option>
+        <option value="riskOn">Scenario: Stark Risk On</option>
+      </select>
+      <button type="button" id="normalize-btn">Normalisera vikter (100 %)</button>
+      <span class="pill" id="weight-sum-pill">Viktsumma: 100 %</span>
+    </div>
+
+    <div class="subbar">
+      <button type="button" id="export-json-btn">Exportera JSON</button>
+      <button type="button" id="import-json-btn">Importera JSON</button>
+      <button type="button" id="reset-btn">Återställ standard</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden />
+      <span class="pill" id="storage-status">localStorage: Aktiv</span>
+    </div>
+
+    <div class="section">
+      <h2>1. Flik-indikatorer</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Indikator</th><th>Värde &amp; period</th><th>Regel</th><th>Signal</th><th>Vikt (%)</th><th>Poäng &amp; bidrag</th>
+            </tr>
+          </thead>
+          <tbody id="sheet-rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>2. Externa makro-snapshots (Auto)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Indikator</th><th>Värde &amp; period</th><th>Regel</th><th>Signal</th><th>Vikt (%)</th><th>Poäng &amp; bidrag</th>
+            </tr>
+          </thead>
+          <tbody id="snapshot-rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Tillväxt vs. Inflation (Kompass)</h2>
+      <div class="quad-controls muted">
+        <label>MA(6) KI: <input type="number" step="0.1" id="quad-ma6" value="104.0" style="width:76px" /></label>
+        <label>KPIF YoY (%): <input type="number" step="0.1" id="quad-kpif" value="2.1" style="width:72px" /></label>
+        <label>ISM PMI: <input type="number" step="0.1" id="quad-ism" value="55.4" style="width:72px" /></label>
+        <label>T10YIE (%): <input type="number" step="0.01" id="quad-t10yie" value="2.17" style="width:76px" /></label>
+        <span id="quad-regime">A: Q2 · B: Q2 · Q2 (oförändrad)</span>
+      </div>
+      <div class="quad-grid" id="quad-grid">
+        <div class="quad-box" id="q1"><strong>Q1 · Goldilocks</strong><span class="muted">Hög tillväxt / Låg inflation</span><div class="quad-markers" data-pins="q1"></div></div>
+        <div class="quad-box" id="q2"><strong>Q2 · Reflation</strong><span class="muted">Hög tillväxt / Hög inflation</span><div class="quad-markers" data-pins="q2"></div></div>
+        <div class="quad-box" id="q4"><strong>Q4 · Deflation</strong><span class="muted">Låg tillväxt / Låg inflation</span><div class="quad-markers" data-pins="q4"></div></div>
+        <div class="quad-box" id="q3"><strong>Q3 · Stagflation</strong><span class="muted">Låg tillväxt / Hög inflation</span><div class="quad-markers" data-pins="q3"></div></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Regim-guide: Medvind &amp; Motvind per kvadrant</h2>
+      <div class="regime-grid">
+        <div class="regime-card" id="reg-q1">
+          <div class="regime-card-head">
+            <strong>Q1 · Goldilocks</strong>
+            <div class="regime-badges" data-reg-badges="q1"></div>
+          </div>
+          <div class="muted">Hög tillväxt / Låg inflation</div>
+          <p class="r-line"><span class="r-pos">Medvind:</span> Aktier (särskilt tillväxt &amp; cykliskt), råvaror och företagsobligationer</p>
+          <p class="r-line"><span class="r-neg">Motvind:</span> Långa statsobligationer och defensiva "säkra hamnar"</p>
+        </div>
+
+        <div class="regime-card" id="reg-q2">
+          <div class="regime-card-head">
+            <strong>Q2 · Reflation</strong>
+            <div class="regime-badges" data-reg-badges="q2"></div>
+          </div>
+          <div class="muted">Hög tillväxt / Hög inflation</div>
+          <p class="r-line"><span class="r-pos">Medvind:</span> Råvaror, energi, realtillgångar, värdeaktier och cykliska bolag</p>
+          <p class="r-line"><span class="r-neg">Motvind:</span> Långa statsobligationer och räntekänsliga tillväxtaktier</p>
+        </div>
+
+        <div class="regime-card" id="reg-q3">
+          <div class="regime-card-head">
+            <strong>Q3 · Stagflation</strong>
+            <div class="regime-badges" data-reg-badges="q3"></div>
+          </div>
+          <div class="muted">Låg tillväxt / Hög inflation</div>
+          <p class="r-line"><span class="r-pos">Medvind:</span> Guld, råvaror, energi och kortare realränteobligationer</p>
+          <p class="r-line"><span class="r-neg">Motvind:</span> Aktier generellt (pressade marginaler) och långa obligationer</p>
+        </div>
+
+        <div class="regime-card" id="reg-q4">
+          <div class="regime-card-head">
+            <strong>Q4 · Deflation</strong>
+            <div class="regime-badges" data-reg-badges="q4"></div>
+          </div>
+          <div class="muted">Låg tillväxt / Låg inflation</div>
+          <p class="r-line"><span class="r-pos">Medvind:</span> Långa statsobligationer, kassa och kvalitetsbolag med stark balansräkning</p>
+          <p class="r-line"><span class="r-neg">Motvind:</span> Råvaror, cykliska aktier och high yield-krediter</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'risk_on_off_dashboard_v1_6';
+    const MANUAL_IDS = new Set(['marginDebtRsi', 'kiBarometer']);
+    const CYCLE_ANCHOR_ISO = '2020-02-19';
+
+    function cloneData(obj) { return JSON.parse(JSON.stringify(obj)); }
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function numOr(v, fallback) { const n = Number(v); return Number.isFinite(n) ? n : fallback; }
+
+    function calcCycleYears(anchorIso = CYCLE_ANCHOR_ISO) {
+      const start = new Date(anchorIso + 'T00:00:00Z').getTime();
+      return Math.round(((Date.now() - start) / (365.2425 * 24 * 3600 * 1000)) * 10) / 10;
+    }
+
+    const BASELINE_INDICATORS = [
+      { id: 'marginDebtRsi', group: 'sheet', name: 'Margin Debt (RSI 14)', source: 'Manuell', value: 62.0, period: '2026-11-01', rule: 'RSI >70 risk off, <30 risk on', signal: 'Nedtrend', badge: 'b-off', weight: 15, score: -0.5 },
+      { id: 'kiBarometer', group: 'sheet', name: 'Konjunkturbarometern', source: 'Manuell', value: 104.8, period: '2026-12-22', rule: 'Jämför mot MA(6) och 110', signal: 'Neutral', badge: 'b-neu', weight: 10, score: 0.25 },
+      { id: 'cycle65', group: 'sheet', name: '6,5-årscykeln (Tid)', source: 'Auto-cykel', value: calcCycleYears(), period: 'Ankare 2020-02-19', rule: '6,5 +- 1 år fönster', signal: 'Sen fas', badge: 'b-warn', weight: 15, score: -0.5 },
+      { id: 'capeRatio', group: 'sheet', name: 'CAPE Ratio', source: 'macro.json / Manuell', value: 37.5, period: '2026-12-29', rule: 'Risk off > 25', signal: 'Hög värdering', badge: 'b-off', weight: 10, score: -1.0 },
+      { id: 'curve10y2y', group: 'snapshot', name: '10Y-2Y räntekurva', source: 'FRED T10Y2Y', value: 0.14, period: '2026-12-31', rule: 'Varning < 0,35 %', signal: 'Flack', badge: 'b-warn', weight: 15, score: -0.5 },
+      { id: 'hyOas', group: 'snapshot', name: 'US High Yield OAS', source: 'FRED BAMLH0A0HYM2', value: 3.60, period: '2026-12-31', rule: 'Stress > 4,25 %', signal: 'Tidig uppstuds', badge: 'b-warn', weight: 15, score: -0.5 },
+      { id: 'igOas', group: 'snapshot', name: 'US Investment Grade OAS', source: 'FRED BAMLC0A0CM', value: 0.95, period: '2026-12-31', rule: 'Trend > 1,2 %', signal: 'Bottenkänning', badge: 'b-neu', weight: 10, score: -0.25 },
+      { id: 'breadth', group: 'snapshot', name: 'Marknadsbredd (RSP/SPX)', source: 'Marknadsdata', value: 0.96, period: '2026-12-31', rule: 'Divergens < 1,0', signal: 'Koncentrerad', badge: 'b-warn', weight: 10, score: -0.5 }
+    ];
+
+    let state = {
+      updatedAt: '2026-12-31',
+      kiMa6: 104.0, kpif: 2.1, ism: 55.4, t10yie: 2.17,
+      indicators: cloneData(BASELINE_INDICATORS)
+    };
+
+    function autoScore(item) {
+      const v = numOr(item.value, NaN);
+      if (!Number.isFinite(v)) return;
+      if (item.id === 'capeRatio') {
+        item.score = v >= 30 ? -1.0 : v > 25 ? -0.5 : v < 17 ? 0.75 : 0;
+        item.badge = item.score < 0 ? 'b-off' : item.score > 0 ? 'b-on' : 'b-neu';
+        item.signal = item.score < 0 ? 'Hög värdering' : item.score > 0 ? 'Låg CAPE' : 'Neutral';
+      } else if (item.id === 'curve10y2y') {
+        item.score = v < 0 ? -0.75 : v < 0.35 ? -0.5 : v > 1 ? 0.5 : 0;
+        item.badge = item.score < -0.5 ? 'b-off' : item.score < 0 ? 'b-warn' : 'b-on';
+        item.signal = v < 0 ? 'Inverterad' : v < 0.35 ? 'Flack' : 'Normal';
+      } else if (item.id === 'hyOas') {
+        item.score = v >= 5.5 ? 0.5 : v >= 4.25 ? -0.75 : v >= 3.4 ? -0.5 : -0.25;
+        item.badge = v >= 4.25 ? 'b-off' : v >= 3.4 ? 'b-warn' : 'b-neu';
+        item.signal = v >= 4.25 ? 'Stress' : v >= 3.4 ? 'Uppstuds' : 'Tight';
+      } else if (item.id === 'igOas') {
+        item.score = v >= 1.8 ? 0.5 : v >= 1.2 ? -0.5 : -0.25;
+        item.badge = v >= 1.2 ? 'b-warn' : 'b-neu';
+        item.signal = v >= 1.2 ? 'Stigande' : 'Låg';
+      } else if (item.id === 'breadth') {
+        item.score = v < 1.0 ? -0.5 : 0.25;
+        item.badge = v < 1.0 ? 'b-warn' : 'b-on';
+        item.signal = v < 1.0 ? 'Koncentrerad' : 'Bred';
+      } else if (item.id === 'cycle65') {
+        item.score = (v >= 5.5 && v <= 7.5) ? -0.5 : 0;
+        item.badge = item.score < 0 ? 'b-warn' : 'b-neu';
+        item.signal = item.score < 0 ? 'I fönster' : 'Utanför';
+      }
+    }
+
+    function refreshCycle() {
+      const c = state.indicators.find(i => i.id === 'cycle65');
+      if (c) { c.value = calcCycleYears(); autoScore(c); }
+    }
+
+    function sanitizeIndicators(list) {
+      const byId = new Map((Array.isArray(list) ? list : []).map(i => [i && i.id, i]));
+      return BASELINE_INDICATORS.map(base => {
+        const cur = byId.get(base.id) || {};
+        const weight = numOr(cur.weight, base.weight);
+        const score = clamp(numOr(cur.score, base.score), -1, 1);
+        const value = numOr(cur.value, base.value);
+        return Object.assign({}, base, cur, {
+          weight: weight > 0 ? weight : base.weight,
+          score, value,
+          period: typeof cur.period === 'string' && cur.period ? cur.period : base.period,
+          badge: typeof cur.badge === 'string' && cur.badge ? cur.badge : base.badge,
+          signal: typeof cur.signal === 'string' && cur.signal ? cur.signal : base.signal
+        });
+      });
+    }
+
+    function saveLocal(msg = 'localStorage: Sparad') {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      document.getElementById('storage-status').textContent = msg;
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          state = Object.assign({}, state, p, { indicators: sanitizeIndicators(p.indicators) });
+        }
+      } catch (_) {}
+      refreshCycle();
+      document.getElementById('quad-ma6').value = numOr(state.kiMa6, 104.0);
+      document.getElementById('quad-kpif').value = numOr(state.kpif, 2.1);
+      document.getElementById('quad-ism').value = numOr(state.ism, 55.4);
+      document.getElementById('quad-t10yie').value = numOr(state.t10yie, 2.17);
+    }
+
+    function quadrant(hiGrowth, hiInfl) {
+      if (hiGrowth && !hiInfl) return 'q1';
+      if (hiGrowth && hiInfl) return 'q2';
+      if (!hiGrowth && hiInfl) return 'q3';
+      return 'q4';
+    }
+
+    function updateCompass() {
+      const ki = state.indicators.find(i => i.id === 'kiBarometer');
+      const kiVal = ki ? numOr(ki.value, 104.8) : 104.8;
+      const ma6 = numOr(document.getElementById('quad-ma6').value, 104.0);
+      const kpif = numOr(document.getElementById('quad-kpif').value, 2.1);
+      const ism = numOr(document.getElementById('quad-ism').value, 55.4);
+      const t10yie = numOr(document.getElementById('quad-t10yie').value, 2.17);
+      state.kiMa6 = ma6; state.kpif = kpif; state.ism = ism; state.t10yie = t10yie;
+
+      const qA = quadrant(kiVal >= ma6, kpif >= 2.0);
+      const qB = quadrant(ism >= 50.0, t10yie >= 2.0);
+      document.querySelectorAll('[data-pins]').forEach(el => { el.innerHTML = ''; });
+      ['q1', 'q2', 'q3', 'q4'].forEach(id => document.getElementById(id).classList.toggle('active', id === qA || id === qB));
+      document.querySelector('[data-pins="' + qA + '"]').insertAdjacentHTML('beforeend', '<span class="q-pin a">A · Officiell</span>');
+      document.querySelector('[data-pins="' + qB + '"]').insertAdjacentHTML('beforeend', '<span class="q-pin b">B · Forecast</span>');
+
+      const qAUpper = qA.toUpperCase();
+      const qBUpper = qB.toUpperCase();
+      const arrowText = qA === qB ? `${qAUpper} (oförändrad)` : `${qAUpper} → ${qBUpper}`;
+      document.getElementById('quad-regime').textContent = `A: ${qAUpper} · B: ${qBUpper} · ${arrowText}`;
+
+      ['q1', 'q2', 'q3', 'q4'].forEach(id => {
+        const card = document.getElementById('reg-' + id);
+        const badgeBox = document.querySelector('[data-reg-badges="' + id + '"]');
+        if (!card || !badgeBox) return;
+        card.classList.toggle('active-a', id === qA);
+        card.classList.toggle('active-b', id === qB);
+        badgeBox.innerHTML = '';
+        if (id === qA) badgeBox.insertAdjacentHTML('beforeend', '<span class="q-pin a">A</span>');
+        if (id === qB) badgeBox.insertAdjacentHTML('beforeend', '<span class="q-pin b">B</span>');
+      });
+    }
+
+    function render() {
+      const sheet = document.getElementById('sheet-rows');
+      const snap = document.getElementById('snapshot-rows');
+      sheet.innerHTML = ''; snap.innerHTML = '';
+
+      let wSum = 0, total = 0;
+      state.indicators.forEach((item, idx) => {
+        const w = numOr(item.weight, 0);
+        const s = clamp(numOr(item.score, 0), -1, 1);
+        wSum += w; total += w * s;
+        const manual = MANUAL_IDS.has(item.id);
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td><strong>' + item.name + '</strong><span class="mode-tag ' + (manual ? 'mode-manual' : 'mode-auto') + '">' + (manual ? 'Manuell' : 'Auto') + '</span><div class="muted">' + item.source + '</div></td>' +
+          '<td><input type="number" step="any" value="' + item.value + '" style="width:92px" data-idx="' + idx + '" data-field="value" /><br><input type="text" value="' + item.period + '" style="width:136px;margin-top:4px;font-size:0.75rem" data-idx="' + idx + '" data-field="period" /></td>' +
+          '<td class="muted">' + item.rule + '</td>' +
+          '<td><span class="badge ' + item.badge + '">' + item.signal + '</span></td>' +
+          '<td><div class="weight-ctrl"><input type="range" min="0" max="50" value="' + w + '" data-idx="' + idx + '" data-field="weight" /><input type="number" min="0" max="100" value="' + w + '" style="width:58px" data-idx="' + idx + '" data-field="weight" /></div></td>' +
+          '<td><div class="score-ctrl"><input type="number" min="-1" max="1" step="0.05" value="' + s + '" data-idx="' + idx + '" data-field="score" /><span class="contrib">Bidrag: ' + (w * s >= 0 ? '+' : '') + (w * s).toFixed(1) + '</span></div></td>';
+        (item.group === 'sheet' ? sheet : snap).appendChild(tr);
+      });
+
+      const clamped = clamp(total, -100, 100);
+      const regime = clamped >= 40 ? 'STARK RISK ON' : clamped >= -20 ? 'NEUTRAL / RISK ON' : clamped >= -59 ? 'VARSAMHET / REDUCERA RISK' : 'STARK RISK OFF';
+      const color = clamped >= 40 ? 'var(--green)' : clamped >= -20 ? '#eab308' : clamped >= -59 ? 'var(--orange)' : 'var(--red)';
+      document.getElementById('total-score').textContent = (total >= 0 ? '+' : '') + total.toFixed(1).replace('.', ',');
+      const rEl = document.getElementById('regime-label');
+      rEl.textContent = regime; rEl.style.color = color;
+      document.getElementById('banner').style.borderLeftColor = color;
+      document.getElementById('score-marker').style.left = (((clamped + 100) / 200) * 100) + '%';
+      document.getElementById('dot-green').classList.toggle('active', clamped >= 40);
+      document.getElementById('dot-amber').classList.toggle('active', clamped < 40 && clamped >= -59);
+      document.getElementById('dot-red').classList.toggle('active', clamped < -59);
+      document.getElementById('weight-sum-pill').textContent = 'Viktsumma: ' + wSum + ' %';
+      document.getElementById('meta-line').textContent = 'Senast uppdaterad: ' + state.updatedAt;
+
+      const ki = state.indicators.find(i => i.id === 'kiBarometer');
+      const rsi = state.indicators.find(i => i.id === 'marginDebtRsi');
+      document.getElementById('q-ki').value = ki ? ki.value : '';
+      document.getElementById('q-rsi').value = rsi ? rsi.value : '';
+      updateCompass();
+    }
+
+    async function fetchMacro() {
+      const btn = document.getElementById('refresh-btn');
+      const status = document.getElementById('fetch-status');
+      btn.disabled = true; status.textContent = 'Hämtar macro.json...';
+      try {
+        const res = await fetch('./macro.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const map = (data && typeof data.indicators === 'object') ? data.indicators : {};
+        state.indicators.forEach(item => {
+          if (MANUAL_IDS.has(item.id) || item.id === 'cycle65') return;
+          const p = map[item.id];
+          if (p && typeof p.value === 'number' && Number.isFinite(p.value)) {
+            item.value = p.value;
+            if (typeof p.period === 'string' && p.period) item.period = p.period;
+            autoScore(item);
+          }
+        });
+        if (typeof data.kpif === 'number') state.kpif = data.kpif;
+        if (typeof data.ism === 'number') state.ism = data.ism;
+        if (typeof data.t10yie === 'number') state.t10yie = data.t10yie;
+        if (typeof data.ma === 'number') state.kiMa6 = data.ma;
+        document.getElementById('quad-ma6').value = state.kiMa6;
+        document.getElementById('quad-kpif').value = state.kpif;
+        document.getElementById('quad-ism').value = state.ism;
+        document.getElementById('quad-t10yie').value = state.t10yie;
+        state.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+        saveLocal('localStorage: Auto-synkad');
+        status.textContent = 'Synkad (KI & RSI orörda)';
+      } catch (e) {
+        status.textContent = 'Fallback aktiv (' + e.message + ')';
+      } finally {
+        refreshCycle();
+        render();
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById('save-quick-btn').addEventListener('click', () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const ki = state.indicators.find(i => i.id === 'kiBarometer');
+      const rsi = state.indicators.find(i => i.id === 'marginDebtRsi');
+      const kiV = Number(document.getElementById('q-ki').value);
+      const rsiV = Number(document.getElementById('q-rsi').value);
+      if (ki && Number.isFinite(kiV)) { ki.value = kiV; ki.period = today; }
+      if (rsi && Number.isFinite(rsiV)) { rsi.value = rsiV; rsi.period = today; }
+      state.updatedAt = today;
+      saveLocal('localStorage: Sparad');
+      render();
+    });
+
+    document.addEventListener('change', (e) => {
+      const el = e.target;
+      if (!(el instanceof HTMLInputElement)) return;
+      if (el.id === 'q-ki' || el.id === 'q-rsi') return;
+      if (['quad-ma6', 'quad-kpif', 'quad-ism', 'quad-t10yie'].includes(el.id)) {
+        updateCompass(); saveLocal('localStorage: Autosparat'); return;
+      }
+      const idx = Number(el.dataset.idx);
+      const field = el.dataset.field;
+      if (Number.isNaN(idx) || !field) return;
+      if (field === 'period') { state.indicators[idx].period = el.value; saveLocal(); return; }
+      const val = Number(el.value);
+      if (!Number.isFinite(val)) return;
+      state.indicators[idx][field] = val;
+      if (field === 'value') autoScore(state.indicators[idx]);
+      saveLocal('localStorage: Autosparat');
+      render();
+    });
+
+    document.getElementById('normalize-btn').addEventListener('click', () => {
+      const sum = state.indicators.reduce((a, b) => a + numOr(b.weight, 0), 0) || 1;
+      let run = 0;
+      state.indicators.forEach((it, i) => {
+        if (i < state.indicators.length - 1) { it.weight = Math.round((numOr(it.weight, 0) / sum) * 100); run += it.weight; }
+        else { it.weight = Math.max(0, 100 - run); }
+      });
+      saveLocal('localStorage: Normaliserad'); render();
+    });
+
+    document.getElementById('scenario-select').addEventListener('change', (e) => {
+      state.indicators = cloneData(BASELINE_INDICATORS);
+      refreshCycle();
+      if (e.target.value === 'ki111') {
+        const ki = state.indicators.find(i => i.id === 'kiBarometer');
+        if (ki) ki.value = 111.0;
+      } else if (e.target.value === 'riskOff') {
+        state.indicators.forEach(i => { i.score = -0.75; i.badge = 'b-off'; i.signal = 'RISK OFF'; });
+      } else if (e.target.value === 'riskOn') {
+        state.indicators.forEach(i => { i.score = 0.65; i.badge = 'b-on'; i.signal = 'RISK ON'; });
+      }
+      saveLocal('localStorage: Scenario'); render();
+    });
+
+    document.getElementById('refresh-btn').addEventListener('click', fetchMacro);
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'risk-on-off-dashboard-v1.6.json'; a.click();
+    });
+    const fileInput = document.getElementById('import-file');
+    document.getElementById('import-json-btn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      try {
+        const p = JSON.parse(await f.text());
+        if (Array.isArray(p.indicators) && p.indicators.length === 8) {
+          state = Object.assign({}, state, p, { indicators: sanitizeIndicators(p.indicators) });
+          refreshCycle(); saveLocal('localStorage: Importerad'); render();
+        }
+      } catch (_) {}
+      fileInput.value = '';
+    });
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      state = { updatedAt: '2026-12-31', kiMa6: 104.0, kpif: 2.1, ism: 55.4, t10yie: 2.17, indicators: cloneData(BASELINE_INDICATORS) };
+      refreshCycle(); render();
+      document.getElementById('storage-status').textContent = 'localStorage: Återställd';
+    });
+
+    loadLocal();
+    render();
+    fetchMacro();
+  </script>
+</body>
+</html>
