@@ -1,0 +1,37 @@
+name: Update Macro Dashboard Data
+
+on:
+  schedule:
+    - cron: "0 9 28 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-macro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Fetch KI data
+        env:
+          KI_PXWEB_URL: ${{ vars.KI_PXWEB_URL }}
+          KI_QUERY_JSON: ${{ secrets.KI_QUERY_JSON }}
+          KI_MA_WINDOW: "6"
+          MACRO_OUT_PATH: "macro.json"
+        run: python scripts/fetch_ki.py
+      - name: Fetch external FRED & market snapshots
+        run: python scripts/fetch_macro.py
+      - name: Commit and push if macro.json changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add macro.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: monthly update macro.json snapshots"
+            git push
+          fi
